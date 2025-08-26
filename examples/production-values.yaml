@@ -1,0 +1,197 @@
+# Production configuration example for Apache Pinot
+# This example shows recommended settings for production deployment
+
+# Global configuration
+global:
+  storageClass: "fast-ssd"
+  commonLabels:
+    environment: "production"
+    team: "data-platform"
+
+# Use external Zookeeper in production
+zookeeper:
+  enabled: false
+  external:
+    servers: "zk-prod-1.example.com:2181,zk-prod-2.example.com:2181,zk-prod-3.example.com:2181"
+
+# Production-grade Controller configuration
+controller:
+  enabled: true
+  replicaCount: 1
+  
+  # Increased resources for production load
+  resources:
+    requests:
+      memory: 2Gi
+      cpu: 1000m
+    limits:
+      memory: 4Gi
+      cpu: 2000m
+  
+  # Production JVM settings
+  jvmOpts: "-Xms2G -Xmx4G -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError"
+  
+  # Enable persistence with adequate storage
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: "fast-ssd"
+  
+  # Ingress for web UI
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: pinot-controller.prod.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: pinot-controller-tls
+        hosts:
+          - pinot-controller.prod.example.com
+
+# Production-grade Broker configuration
+broker:
+  enabled: true
+  replicaCount: 3  # Multiple brokers for load distribution
+  
+  # High-performance resources
+  resources:
+    requests:
+      memory: 4Gi
+      cpu: 2000m
+    limits:
+      memory: 8Gi
+      cpu: 4000m
+  
+  # Production JVM settings
+  jvmOpts: "-Xms4G -Xmx8G -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError"
+  
+  # Pod anti-affinity to distribute brokers
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+          - key: app.kubernetes.io/component
+            operator: In
+            values:
+            - broker
+        topologyKey: kubernetes.io/hostname
+  
+  # Ingress for query endpoint
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: pinot-broker.prod.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: pinot-broker-tls
+        hosts:
+          - pinot-broker.prod.example.com
+
+# Production-grade Server configuration
+server:
+  enabled: true
+  replicaCount: 6  # Scale based on data volume
+  
+  # High-performance resources for data serving
+  resources:
+    requests:
+      memory: 8Gi
+      cpu: 4000m
+    limits:
+      memory: 16Gi
+      cpu: 8000m
+  
+  # Production JVM settings with larger heap
+  jvmOpts: "-Xms8G -Xmx16G -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:NewRatio=3"
+  
+  # Large persistent storage for data
+  persistence:
+    enabled: true
+    size: 500Gi
+    storageClass: "fast-ssd"
+  
+  # Strong anti-affinity to distribute servers
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+          - key: app.kubernetes.io/component
+            operator: In
+            values:
+            - server
+        topologyKey: kubernetes.io/hostname
+
+# Enable Minion for offline processing
+minion:
+  enabled: true
+  replicaCount: 2
+  
+  resources:
+    requests:
+      memory: 4Gi
+      cpu: 2000m
+    limits:
+      memory: 8Gi
+      cpu: 4000m
+  
+  jvmOpts: "-Xms4G -Xmx8G -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+  
+  persistence:
+    enabled: true
+    size: 100Gi
+
+# Enable monitoring
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  interval: 15s
+  labels:
+    release: prometheus
+
+# Pod Disruption Budget for high availability
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Network policies for security
+networkPolicy:
+  enabled: true
+
+# Security contexts
+controller:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+
+broker:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+
+server:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault

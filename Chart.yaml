@@ -1,0 +1,30 @@
+apiVersion: v2
+name: pinot
+description: A Helm chart for Apache Pinot on Kubernetes
+type: application
+version: 0.1.0
+appVersion: "0.12.1"
+home: https://pinot.apache.org/
+sources:
+  - https://github.com/apache/pinot
+keywords:
+  - pinot
+  - analytics
+  - database
+  - real-time
+  - olap
+maintainers:
+  - name: claude-code
+    email: noreply@anthropic.com
+dependencies:
+  - name: zookeeper
+    version: "11.4.0"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: zookeeper.enabled
+annotations:
+  category: Database
+  images: |
+    - name: pinot
+      image: docker.io/apachepinot/pinot:0.12.1
+    - name: zookeeper
+      image: docker.io/bitnami/zookeeper:3.8.1-debian-11-r4

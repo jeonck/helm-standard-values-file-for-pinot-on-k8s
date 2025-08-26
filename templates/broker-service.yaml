@@ -1,0 +1,22 @@
+{{- if .Values.broker.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pinot.fullname" . }}-broker
+  labels:
+    {{- $component := "broker" }}
+    {{- include "pinot.componentLabels" (merge (dict "component" $component) .) | nindent 4 }}
+  {{- with .Values.broker.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.broker.service.type }}
+  ports:
+    - port: {{ .Values.broker.service.port }}
+      targetPort: {{ .Values.broker.service.targetPort }}
+      protocol: TCP
+      name: broker
+  selector:
+    {{- include "pinot.componentSelectorLabels" (merge (dict "component" $component) .) | nindent 4 }}
+{{- end }}

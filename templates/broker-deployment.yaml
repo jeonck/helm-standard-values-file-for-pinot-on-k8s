@@ -1,0 +1,104 @@
+{{- if .Values.broker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pinot.fullname" . }}-broker
+  labels:
+    {{- $component := "broker" }}
+    {{- include "pinot.componentLabels" (merge (dict "component" $component) .) | nindent 4 }}
+  {{- with .Values.global.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.broker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pinot.componentSelectorLabels" (merge (dict "component" $component) .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pinot.componentLabels" (merge (dict "component" $component) .) | nindent 8 }}
+      {{- with .Values.global.commonAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "pinot.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.broker.securityContext | nindent 8 }}
+      {{- with .Values.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: broker
+          image: {{ include "pinot.image.repository" . }}:{{ include "pinot.image.tag" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "StartBroker"
+            - "-zkAddress"
+            - "{{ include "pinot.zookeeper.connectionString" . }}"
+            - "-clusterName"
+            - "{{ .Values.cluster.name }}"
+          env:
+            - name: JAVA_OPTS
+              value: "{{ .Values.broker.jvmOpts }}"
+            {{- range .Values.extraEnvVars }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          ports:
+            - name: broker
+              containerPort: {{ .Values.broker.service.targetPort }}
+              protocol: TCP
+          {{- if .Values.broker.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: broker
+            initialDelaySeconds: {{ .Values.broker.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.broker.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.broker.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.broker.livenessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.broker.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: broker
+            initialDelaySeconds: {{ .Values.broker.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.broker.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.broker.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.broker.readinessProbe.failureThreshold }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.broker.resources | nindent 12 }}
+          volumeMounts:
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- with .Values.sidecars }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.broker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.broker.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.broker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,118 @@
+# Development configuration example for Apache Pinot
+# This example shows minimal resource settings for development/testing
+
+# Global configuration
+global:
+  commonLabels:
+    environment: "development"
+
+# Use built-in Zookeeper for simplicity
+zookeeper:
+  enabled: true
+  replicaCount: 1  # Single instance for dev
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  persistence:
+    size: 4Gi
+
+# Minimal Controller configuration
+controller:
+  enabled: true
+  replicaCount: 1
+  
+  # Minimal resources
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 1Gi
+      cpu: 500m
+  
+  # Light JVM settings
+  jvmOpts: "-Xms512m -Xmx1G -XX:+UseG1GC"
+  
+  # Small persistence
+  persistence:
+    enabled: true
+    size: 5Gi
+  
+  # Simple ingress for local testing
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - host: pinot-controller.local
+        paths:
+          - path: /
+            pathType: Prefix
+
+# Single Broker for development
+broker:
+  enabled: true
+  replicaCount: 1
+  
+  # Light resources
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 1Gi
+      cpu: 500m
+  
+  # Light JVM settings
+  jvmOpts: "-Xms512m -Xmx1G -XX:+UseG1GC"
+  
+  # Simple ingress
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - host: pinot-broker.local
+        paths:
+          - path: /
+            pathType: Prefix
+
+# Single Server for development
+server:
+  enabled: true
+  replicaCount: 1
+  
+  # Light resources
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 500m
+    limits:
+      memory: 2Gi
+      cpu: 1000m
+  
+  # Light JVM settings
+  jvmOpts: "-Xms1G -Xmx2G -XX:+UseG1GC"
+  
+  # Small persistence
+  persistence:
+    enabled: true
+    size: 10Gi
+
+# Disable Minion for development
+minion:
+  enabled: false
+
+# Disable monitoring for simplicity
+serviceMonitor:
+  enabled: false
+
+# Disable PDB for development
+podDisruptionBudget:
+  enabled: false
+
+# Disable network policies
+networkPolicy:
+  enabled: false

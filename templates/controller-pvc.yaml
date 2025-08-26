@@ -1,0 +1,24 @@
+{{- if and .Values.controller.enabled .Values.controller.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "pinot.fullname" . }}-controller-data
+  labels:
+    {{- $component := "controller" }}
+    {{- include "pinot.componentLabels" (merge (dict "component" $component) .) | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.controller.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ .Values.controller.persistence.size }}
+  {{- if .Values.controller.persistence.storageClass }}
+  {{- if (eq "-" .Values.controller.persistence.storageClass) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ .Values.controller.persistence.storageClass }}
+  {{- end }}
+  {{- else if .Values.global.storageClass }}
+  storageClassName: {{ .Values.global.storageClass }}
+  {{- end }}
+{{- end }}

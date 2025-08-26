@@ -1,0 +1,389 @@
+# Default values for pinot
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Global configuration
+global:
+  # Cluster domain for Kubernetes services
+  clusterDomain: cluster.local
+  
+  # Image registry and pull policy
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+  
+  # Common labels to apply to all resources
+  commonLabels: {}
+  
+  # Common annotations to apply to all resources
+  commonAnnotations: {}
+
+# Image configuration
+image:
+  registry: docker.io
+  repository: apachepinot/pinot
+  tag: "0.12.1"
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+# Cluster configuration
+cluster:
+  name: pinot-cluster
+
+# Zookeeper dependency (can be disabled if using external)
+zookeeper:
+  enabled: true
+  replicaCount: 3
+  image:
+    registry: docker.io
+    repository: zookeeper
+    tag: "3.8.1"
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 8Gi
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  # External Zookeeper configuration (if zookeeper.enabled: false)
+  external:
+    servers: ""  # "zk1:2181,zk2:2181,zk3:2181"
+
+# Pinot Controller
+controller:
+  enabled: true
+  name: controller
+  replicaCount: 1
+  
+  image:
+    registry: ""  # Uses global.imageRegistry if empty
+    repository: ""  # Uses image.repository if empty
+    tag: ""  # Uses image.tag if empty
+    pullPolicy: ""  # Uses image.pullPolicy if empty
+  
+  # Controller-specific configuration
+  config:
+    segmentCommitTimeoutSeconds: "120"
+    # Add other controller configs here
+  
+  # JVM settings
+  jvmOpts: "-Xms1G -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 9000
+    targetPort: 9000
+    annotations: {}
+  
+  # Ingress configuration
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: pinot-controller.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+  
+  # Resource limits and requests
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 500m
+    limits:
+      memory: 2Gi
+      cpu: 1000m
+  
+  # Node selection and affinity
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+  
+  # Persistence
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 10Gi
+    mountPath: /opt/pinot/data
+  
+  # Probes
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+  
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Pinot Broker
+broker:
+  enabled: true
+  name: broker
+  replicaCount: 1
+  
+  image:
+    registry: ""
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+  
+  # Broker-specific configuration
+  config:
+    numHttpServerThreads: "50"
+    # Add other broker configs here
+  
+  # JVM settings
+  jvmOpts: "-Xms2G -Xmx4G -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 8099
+    targetPort: 8099
+    annotations: {}
+  
+  # Ingress configuration
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: pinot-broker.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+  
+  # Resource limits and requests
+  resources:
+    requests:
+      memory: 2Gi
+      cpu: 1000m
+    limits:
+      memory: 4Gi
+      cpu: 2000m
+  
+  # Node selection and affinity
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+  
+  # Probes
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+  
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Pinot Server
+server:
+  enabled: true
+  name: server
+  replicaCount: 2
+  
+  image:
+    registry: ""
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+  
+  # Server-specific configuration
+  config:
+    segmentStoreUri: "file:///opt/pinot/data/segments"
+    # Add other server configs here
+  
+  # JVM settings
+  jvmOpts: "-Xms4G -Xmx8G -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 8098
+    targetPort: 8098
+    annotations: {}
+  
+  # Resource limits and requests
+  resources:
+    requests:
+      memory: 4Gi
+      cpu: 2000m
+    limits:
+      memory: 8Gi
+      cpu: 4000m
+  
+  # Node selection and affinity
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+            - key: app.kubernetes.io/component
+              operator: In
+              values:
+              - server
+          topologyKey: kubernetes.io/hostname
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+  
+  # Persistence
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 50Gi
+    mountPath: /opt/pinot/data
+  
+  # Probes
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 60
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+  
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Pinot Minion (for offline data processing)
+minion:
+  enabled: false
+  name: minion
+  replicaCount: 1
+  
+  image:
+    registry: ""
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+  
+  # Minion-specific configuration
+  config:
+    taskExecutorThreadPoolSize: "10"
+    # Add other minion configs here
+  
+  # JVM settings
+  jvmOpts: "-Xms2G -Xmx4G -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 9514
+    targetPort: 9514
+    annotations: {}
+  
+  # Resource limits and requests
+  resources:
+    requests:
+      memory: 2Gi
+      cpu: 1000m
+    limits:
+      memory: 4Gi
+      cpu: 2000m
+  
+  # Node selection and affinity
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+  
+  # Persistence
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    size: 20Gi
+    mountPath: /opt/pinot/data
+
+# ServiceMonitor for Prometheus monitoring
+serviceMonitor:
+  enabled: false
+  namespace: ""
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1
+
+# Network Policies
+networkPolicy:
+  enabled: false
+  ingress: []
+  egress: []
+
+# RBAC Configuration
+rbac:
+  create: true
+  
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Extra environment variables
+extraEnvVars: []
+
+# Extra volumes and volume mounts
+extraVolumes: []
+extraVolumeMounts: []
+
+# Init containers
+initContainers: []
+
+# Sidecar containers
+sidecars: []

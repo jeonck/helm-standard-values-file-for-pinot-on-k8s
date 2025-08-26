@@ -1,0 +1,22 @@
+{{- if .Values.controller.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pinot.fullname" . }}-controller
+  labels:
+    {{- $component := "controller" }}
+    {{- include "pinot.componentLabels" (merge (dict "component" $component) .) | nindent 4 }}
+  {{- with .Values.controller.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.controller.service.type }}
+  ports:
+    - port: {{ .Values.controller.service.port }}
+      targetPort: {{ .Values.controller.service.targetPort }}
+      protocol: TCP
+      name: controller
+  selector:
+    {{- include "pinot.componentSelectorLabels" (merge (dict "component" $component) .) | nindent 4 }}
+{{- end }}
